@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Padelspot Juist</title>
+  <meta name="description" content="Interaktive 3D-Visualisierung des geplanten Panorama-Padel-Courts am Sportplatz Dünenkessel auf Juist." />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b2545'/%3E%3Cellipse cx='30' cy='26' rx='13' ry='16' fill='%231f5fbf'/%3E%3Crect x='27' y='40' width='6' height='16' rx='2' fill='%231f5fbf'/%3E%3Ccircle cx='46' cy='44' r='6' fill='%23d7ff3a'/%3E%3C/svg%3E" />
+  <!-- Konfiguration (editierbar, wird nicht gebündelt) -->
+  <script src="./config.js"></script>
+</head>
+<body data-mode="orbit">
+  <div id="app"></div>
+
+  <!-- Ladebildschirm -->
+  <div id="loader">
+    <div class="loader-inner">
+      <div class="logo-placeholder" aria-label="Logo-Platzhalter">
+        <svg viewBox="0 0 64 64" width="72" height="72" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#1f5fbf"/><ellipse cx="30" cy="26" rx="13" ry="16" fill="#0b2545"/><rect x="27" y="40" width="6" height="16" rx="2" fill="#0b2545"/><circle cx="46" cy="44" r="6" fill="#d7ff3a"/></svg>
+      </div>
+      <h1>Padelspot <span>Juist</span></h1>
+      <p class="sub">Panorama-Padel-Court · Sportplatz Dünenkessel</p>
+      <div class="bar"><div id="loadbar"></div></div>
+      <p id="loadtext">Satellitenbild wird geladen …</p>
+    </div>
+  </div>
+
+  <!-- Kopfzeile -->
+  <header id="topbar">
+    <div class="brand"><svg viewBox="0 0 64 64" width="28" height="28" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#1f5fbf"/><ellipse cx="30" cy="26" rx="13" ry="16" fill="#0b2545"/><rect x="27" y="40" width="6" height="16" rx="2" fill="#0b2545"/><circle cx="46" cy="44" r="6" fill="#d7ff3a"/></svg><span>Padelspot <b>Juist</b></span></div>
+    <nav class="seg" id="modes" aria-label="Ansicht">
+      <button data-mode="orbit" class="on" title="Vogelperspektive: ziehen = drehen, Rad = zoomen, rechte Maustaste = verschieben">Vogelperspektive</button>
+      <button data-mode="walk" title="Begehen: WASD + Maus, Shift = schneller">Begehen</button>
+      <button data-mode="tour" title="Automatische Präsentation, Pfeiltasten = vor/zurück">Präsentation</button>
+    </nav>
+    <div class="seg" id="times" aria-label="Tageszeit">
+      <button data-t="tag" class="on">Tag</button>
+      <button data-t="abend">Abend</button>
+      <button data-t="nacht">Nacht</button>
+    </div>
+    <button id="btn-panel" class="ghost" aria-expanded="true">Konzept ▸</button>
+  </header>
+
+  <!-- Werkzeugleiste -->
+  <div id="toolbar" role="toolbar" aria-label="Werkzeuge">
+    <button data-tool="measure" title="Abstände messen (Klick, Klick). Esc = löschen">Messen</button>
+    <button data-tool="place" title="Court verschieben/drehen, Standort A/B/C">Platzieren</button>
+    <button data-toggle="footprint" title="Platzbedarf 22 × 12 m einblenden">Platzbedarf</button>
+    <button data-toggle="lux" title="Beleuchtungsstärke (vereinfachte Abschätzung)">Lichtausbreitung</button>
+    <button data-toggle="cones" title="Lichtkegel der Strahler (nachts)">Lichtkegel</button>
+    <button data-toggle="photos" class="on" title="Foto-Hotspots ein/aus">Fotos</button>
+    <button data-tool="compare" title="Vorher/Nachher-Vergleich">Vorher/Nachher</button>
+    <button data-tool="shot" title="Screenshot als PNG (4K)">Screenshot</button>
+  </div>
+
+  <!-- Zeitregler -->
+  <div id="timebox">
+    <label>Datum <input type="date" id="date" /></label>
+    <label>Uhrzeit <input type="range" id="hour" min="4" max="24" step="0.25" /> <output id="hourout"></output></label>
+    <span id="suninfo"></span>
+  </div>
+
+  <!-- Hinweise -->
+  <div id="hint"></div>
+  <div id="crosshair"></div>
+
+  <!-- Präsentationsleiste -->
+  <div id="tourbar">
+    <div class="tour-text"><small id="tour-count"></small><h2 id="tour-title"></h2><p id="tour-desc"></p></div>
+    <div class="tour-ctrl">
+      <button id="tour-prev" title="Zurück (←)">◀</button>
+      <button id="tour-play" title="Abspielen/Pause (Leertaste)">❚❚</button>
+      <button id="tour-next" title="Weiter (→)">▶</button>
+      <button id="tour-exit" title="Beenden (Esc)">✕</button>
+    </div>
+  </div>
+
+  <!-- Platzierungs-Modus -->
+  <div id="placebox" class="floatbox">
+    <h3>Platzierung</h3>
+    <div class="seg small" id="sites"></div>
+    <p class="site-name" id="site-name"></p>
+    <dl>
+      <dt>Breite (lat)</dt><dd id="pl-lat"></dd>
+      <dt>Länge (lon)</dt><dd id="pl-lon"></dd>
+      <dt>Drehung</dt><dd><input type="range" id="pl-rot" min="0" max="179" step="1" /> <output id="pl-rotout"></output></dd>
+      <dt>Höhe ü. Grund</dt><dd><input type="number" id="pl-h" min="0" max="2" step="0.05" style="width:5em" /> m</dd>
+    </dl>
+    <p class="muted">Court mit der Maus ziehen. Q/E = drehen (Shift: 5°).</p>
+    <div id="pl-dist" class="muted"></div>
+    <div class="row">
+      <button id="pl-copy">Koordinaten kopieren</button>
+      <button id="pl-reset" class="ghost">Zurücksetzen</button>
+    </div>
+  </div>
+
+  <!-- Messwerkzeug -->
+  <div id="measurebox" class="floatbox">
+    <h3>Messen</h3>
+    <p class="muted">Zwei Punkte anklicken. Weitere Klicks setzen neue Strecken. Esc löscht.</p>
+    <div id="measure-list"></div>
+    <div class="row"><button id="m-near" class="ghost">Nächstes Wohnhaus</button><button id="m-clear" class="ghost">Löschen</button></div>
+  </div>
+
+  <!-- Lux-Legende -->
+  <div id="luxbox" class="floatbox">
+    <h3>Lichtausbreitung (Abschätzung)</h3>
+    <div id="lux-legend"></div>
+    <p class="muted" id="lux-info"></p>
+  </div>
+
+  <!-- Foto-Lightbox / Vorher-Nachher -->
+  <div id="lightbox" hidden>
+    <div class="lb-inner">
+      <button class="lb-close" aria-label="Schließen">✕</button>
+      <h3 id="lb-title"></h3>
+      <div id="lb-compare">
+        <div class="cmp-after" id="cmp-after"></div>
+        <div class="cmp-before" id="cmp-before"></div>
+        <div class="cmp-handle" id="cmp-handle"><span>◀ ▶</span></div>
+        <span class="cmp-label l">Vorher (Foto)</span><span class="cmp-label r">Nachher (Visualisierung)</span>
+      </div>
+      <div class="row">
+        <button id="lb-prev" class="ghost">◀ Vorheriges</button>
+        <button id="lb-goto">Hier hinstellen</button>
+        <button id="lb-next" class="ghost">Nächstes ▶</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Konzept-Panel -->
+  <aside id="panel" aria-label="Konzept">
+    <div class="panel-head">
+      <h2>Konzept</h2>
+      <button id="panel-close" class="ghost" aria-label="Panel schließen">✕</button>
+    </div>
+    <div id="panel-body"></div>
+  </aside>
+
+  <!-- Handy-Joystick -->
+  <div id="joystick" aria-hidden="true"><div class="knob"></div></div>
+
+  <footer id="attribution"></footer>
+  <div id="toast" role="status"></div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

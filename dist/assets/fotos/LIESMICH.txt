@@ -1,0 +1,3 @@
+Hier die Fotos vom Standort ablegen (JPG), z. B. standort-1.jpg, standort-2.jpg ...
+Aufnahmeort, Blickrichtung und Titel in config.js unter "fotos" eintragen.
+Fehlt ein Foto, zeigt die App einen Platzhalter.
